@@ -1,0 +1,38 @@
+syntax = "proto3";
+package kafka_messages;
+
+// 正常处理数据的消息定义
+message NormalData {
+    // 处理的事件数量
+    int64 process_event_count = 1;
+    // 标签总数
+    int64 tag_count = 2;
+    // 初始化标签数量
+    int64 init_tag_count = 3;
+    // 传播标签数量
+    int64 propagate_tag_count = 4;
+    // 移除标签数量
+    int64 remove_tag_count = 5;
+    // 处理时间 (纳秒)
+    int64 time = 6;
+}
+
+// 告警数据的消息定义
+message AlertData {
+    // 当前时间 (纳秒)
+    int64 current_time = 1;
+    // 分数
+    float alert_score = 2;
+    // 告警类型
+    string alert_type = 3;
+    // 路径列表
+    repeated string alert_path = 4;
+}
+
+// Kafka 消息的统⼀包装
+message KafkaMessage {
+    oneof message_type {
+        NormalData normal_data = 1;
+        AlertData alert_data = 2;
+    }
+}
