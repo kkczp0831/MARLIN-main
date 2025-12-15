@@ -1,5 +1,7 @@
 syntax = "proto3";
 package kafka_messages;
+// Ensure Java generates separate top-level classes per message
+option java_multiple_files = true;
 
 // 正常处理数据的消息定义
 message NormalData {

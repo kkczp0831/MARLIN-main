@@ -1,5 +1,6 @@
 package libtagpropagation.graphalignment;
 
+import kafka_messages.AlertData;
 import libtagpropagation.graphalignment.alignmentstatus.GraphAlignmentStatus;
 import libtagpropagation.graphalignment.alignmentstatus.NodeAlignmentStatus;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.AlignmentSearchGraph;
@@ -9,6 +10,7 @@ import org.apache.flink.api.java.tuple.Tuple3;
 import provenancegraph.*;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static libtagpropagation.graphalignment.GraphAlignmentProcessFunction.*;
@@ -47,7 +49,7 @@ public class GraphAlignmentTag {
         initTagCount ++;
     }
 
-    public GraphAlignmentTag mergeTag(GraphAlignmentTag anotherAlignmentTag) {
+    public GraphAlignmentTag mergeTag(GraphAlignmentTag anotherAlignmentTag, List<AlertData> alerts) {
         if (this.seedNodeID == anotherAlignmentTag.seedNodeID){
             if (!this.tagUuid.equals(anotherAlignmentTag.tagUuid)){
                 return anotherAlignmentTag;
@@ -62,8 +64,10 @@ public class GraphAlignmentTag {
 //        }
 
         if (this.alignStatus.shouldTriggerAlert()){
-            if(!this.alignStatus.recurringAlert())
-                System.out.println(this.alignStatus.getAlignmentResult());
+            if(!this.alignStatus.recurringAlert()) {
+                // System.out.println(this.alignStatus.getAlignmentResult());
+                if (alerts != null) alerts.add(this.alignStatus.getAlertData());
+            }
             return null;
         }
 
@@ -98,7 +102,7 @@ public class GraphAlignmentTag {
         propagateTagCount ++;
     }
 
-    public GraphAlignmentTag propagate(AssociatedEvent event){
+    public GraphAlignmentTag propagate(AssociatedEvent event, List<AlertData> alerts){
         if (this.cachedPath.size() + 1 > ATTENUATION_THRESHOLD) return null;
         GraphAlignmentTag newTag = new GraphAlignmentTag(this);
         newTag.cachedPath = new ArrayList<>(this.cachedPath);
@@ -124,8 +128,10 @@ public class GraphAlignmentTag {
                 if (this.cachedPath.size() > ATTENUATION_THRESHOLD) return null;
             }
             if (this.alignStatus.shouldTriggerAlert()){
-                if(!this.alignStatus.recurringAlert())
-                    System.out.println(this.alignStatus.getAlignmentResult());
+                if(!this.alignStatus.recurringAlert()) {
+                    // System.out.println(this.alignStatus.getAlignmentResult());
+                    if (alerts != null) alerts.add(this.alignStatus.getAlertData());
+                }
                 return null;
             }
 //            if (this.tkg.techniqueName.equals("CADETS–NginxBackdoorw-3.14") && this.alignStatus.alignmentScore > 0.2F) {

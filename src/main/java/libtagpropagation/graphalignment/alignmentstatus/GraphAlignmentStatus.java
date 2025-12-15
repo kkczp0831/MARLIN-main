@@ -1,6 +1,7 @@
 package libtagpropagation.graphalignment.alignmentstatus;
 
 import com.google.common.collect.Iterators;
+import kafka_messages.AlertData;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.SeedNode;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.TechniqueKnowledgeGraph;
 import provenancegraph.AssociatedEvent;
@@ -101,6 +102,31 @@ public class GraphAlignmentStatus {
 
         return alignmentResult.toString();
     }
+
+    public AlertData getAlertData() {
+        this.ALERT_FLAG = true;
+        AlertData.Builder builder = AlertData.newBuilder();
+        builder.setCurrentTime(System.currentTimeMillis() * 1000000);
+        builder.setAlertScore(this.alignmentScore);
+        builder.setAlertType(this.techniqueName);
+
+        int count = 0;
+        for (NodeAlignmentStatus nodeAligned : nodeAlignmentStatusList) {
+            if (nodeAligned != null) {
+                builder.addAlertPath(count + " node: " + nodeAligned.toString());
+            }
+            count++;
+        }
+        count = 0;
+        for (EdgeAlignmentStatus edgeAligned : edgeAlignmentStatusList) {
+            if (edgeAligned != null) {
+                builder.addAlertPath(count + " edge: " + edgeAligned.toString());
+            }
+            count++;
+        }
+        return builder.build();
+    }
+
 
     public void print(){
         System.out.println("TKG: " + this.techniqueName);

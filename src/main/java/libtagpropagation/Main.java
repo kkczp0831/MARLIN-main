@@ -1,9 +1,12 @@
 package libtagpropagation;
 
 import com.twitter.chill.protobuf.ProtobufSerializer;
+import kafka_messages.KafkaMessage;
 import libtagpropagation.graphalignment.GraphAlignmentProcessFunction;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
-
+import org.apache.flink.api.common.serialization.SerializationSchema;
+import org.apache.flink.connector.kafka.sink.KafkaRecordSerializationSchema;
+import org.apache.flink.connector.kafka.sink.KafkaSink;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.streaming.api.datastream.DataStream;
@@ -76,8 +79,24 @@ public class Main {
 //        DataStream<AssociatedEvent> event_stream9 = log_stream9.map(PDMParser::initAssociatedEvent).setParallelism(6);
 //        DataStream<AssociatedEvent> event_stream10 = log_stream10.map(PDMParser::initAssociatedEvent).setParallelism(6);
 
-        event_stream.keyBy(associatedEvent -> associatedEvent.hostUUID)
+        DataStream<KafkaMessage> outputStream = event_stream.keyBy(associatedEvent -> associatedEvent.hostUUID)
                 .process(new GraphAlignmentProcessFunction()).setParallelism(6);
+
+        KafkaSink<KafkaMessage> sink = KafkaSink.<KafkaMessage>builder()
+                .setBootstrapServers(kafkaBroker)
+                .setRecordSerializer(KafkaRecordSerializationSchema.builder()
+                        .setTopic("OutputTopic")
+                        .setValueSerializationSchema(new SerializationSchema<KafkaMessage>() {
+                            @Override
+                            public byte[] serialize(KafkaMessage element) {
+                                return element.toByteArray();
+                            }
+                        })
+                        .build()
+                )
+                .build();
+
+        outputStream.sinkTo(sink);
 //
 //        event_stream2.keyBy(associatedEvent -> associatedEvent.hostUUID)
 //                .process(new GraphAlignmentProcessFunction()).setParallelism(6);

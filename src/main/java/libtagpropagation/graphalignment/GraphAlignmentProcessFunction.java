@@ -1,5 +1,8 @@
 package libtagpropagation.graphalignment;
 
+import kafka_messages.AlertData;
+import kafka_messages.KafkaMessage;
+import kafka_messages.NormalData;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.SeedNode;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.TechniqueKnowledgeGraph;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.TechniqueKnowledgeGraphSeedSearching;
@@ -15,7 +18,7 @@ import java.io.*;
 import java.util.*;
 
 public class GraphAlignmentProcessFunction
-        extends KeyedProcessFunction<UUID, AssociatedEvent, String>{
+        extends KeyedProcessFunction<UUID, AssociatedEvent, KafkaMessage>{
 
     private static final String knowledgeGraphPath = "TechniqueKnowledgeGraph/ManualCrafted";
     private transient ListState<TechniqueKnowledgeGraph> tkgList;
@@ -56,16 +59,20 @@ public class GraphAlignmentProcessFunction
 
     @Override
     public void processElement(AssociatedEvent associatedEvent,
-                               KeyedProcessFunction<UUID, AssociatedEvent, String>.Context context,
-                               Collector<String> collector) throws Exception {
+                               KeyedProcessFunction<UUID, AssociatedEvent, KafkaMessage>.Context context,
+                               Collector<KafkaMessage> collector) throws Exception {
         processEventCount++;
         tagCount = propagateTagCount + initTagCount;
         if (processEventCount % 100000 == 0){
-            System.out.println("处理的事件数量：" + processEventCount + "\n多标签数量： " + multiTagCount + "\n标签数量： " + tagCount
-                    + "\n初始化标签数量： " + initTagCount + "  传播标签数量： " + propagateTagCount + "  移除标签的数量:  " + removeTagCount
-                    + "\n处理时间： " + (System.currentTimeMillis() - StartProcessTime) / 1000L + "s"
-                    + "\n...\n"
-            );
+            NormalData normalData = NormalData.newBuilder()
+                    .setProcessEventCount(processEventCount)
+                    .setTagCount(tagCount)
+                    .setInitTagCount(initTagCount)
+                    .setPropagateTagCount(propagateTagCount)
+                    .setRemoveTagCount(removeTagCount)
+                    .setTime((System.currentTimeMillis() - StartProcessTime) / 1000L)
+                    .build();
+            collector.collect(KafkaMessage.newBuilder().setNormalData(normalData).build());
         }
 
 
@@ -79,8 +86,13 @@ public class GraphAlignmentProcessFunction
         }
         try {
             setRemoveTime(associatedEvent);
-            tryInitGraphAlignmentTag(associatedEvent);
-            propagateGraphAlignmentTag(associatedEvent);
+            List<AlertData> alerts = new ArrayList<>();
+            tryInitGraphAlignmentTag(associatedEvent, alerts);
+            propagateGraphAlignmentTag(associatedEvent, alerts);
+            
+            for (AlertData alert : alerts) {
+                collector.collect(KafkaMessage.newBuilder().setAlertData(alert).build());
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -127,7 +139,7 @@ public class GraphAlignmentProcessFunction
         }
     }
 
-    private GraphAlignmentMultiTag tryInitGraphAlignmentTag(AssociatedEvent associatedEvent) throws Exception {
+    private GraphAlignmentMultiTag tryInitGraphAlignmentTag(AssociatedEvent associatedEvent, List<AlertData> alerts) throws Exception {
         Set<Tuple2<SeedNode, TechniqueKnowledgeGraph>> initTkgList = new HashSet<>();
 
         BasicNode sourceNode = associatedEvent.sourceNode;
@@ -141,7 +153,7 @@ public class GraphAlignmentProcessFunction
         else {
             GraphAlignmentMultiTag multiTag = new GraphAlignmentMultiTag(initTkgList, associatedEvent.sourceNode.getNodeUUID(), associatedEvent.timeStamp);
             if (this.tagsCacheMap.contains(associatedEvent.sourceNode.getNodeUUID())) {
-                this.tagsCacheMap.get(associatedEvent.sourceNode.getNodeUUID()).mergeMultiTag(multiTag);
+                this.tagsCacheMap.get(associatedEvent.sourceNode.getNodeUUID()).mergeMultiTag(multiTag, alerts);
             }
             else{
                 this.tagsCacheMap.put(associatedEvent.sourceNode.getNodeUUID(), multiTag);
@@ -151,14 +163,14 @@ public class GraphAlignmentProcessFunction
         }
     }
 
-    private GraphAlignmentMultiTag propagateGraphAlignmentTag(AssociatedEvent associatedEvent) throws Exception {
+    private GraphAlignmentMultiTag propagateGraphAlignmentTag(AssociatedEvent associatedEvent, List<AlertData> alerts) throws Exception {
         GraphAlignmentMultiTag srcMultiTag = tagsCacheMap.get(associatedEvent.sourceNode.getNodeUUID());
         if (srcMultiTag != null) {
             if (srcMultiTag.getTagMap().size() == 0) {
                 this.tagsCacheMap.remove(associatedEvent.sourceNode.getNodeUUID());
             }
             GraphAlignmentMultiTag sinkMultiTag = tagsCacheMap.get(associatedEvent.sinkNode.getNodeUUID());
-            GraphAlignmentMultiTag newTags = srcMultiTag.propagate(associatedEvent);
+            GraphAlignmentMultiTag newTags = srcMultiTag.propagate(associatedEvent, alerts);
 
             // merge tag
             if (sinkMultiTag == null) {
@@ -167,8 +179,8 @@ public class GraphAlignmentProcessFunction
                     multiTagCount ++;
                 }
             } else {
-                sinkMultiTag.mergeMultiTag(newTags);
-                newTags.mergeMultiTag(sinkMultiTag);
+                sinkMultiTag.mergeMultiTag(newTags, alerts);
+                newTags.mergeMultiTag(sinkMultiTag, alerts);
             }
         }
         return tagsCacheMap.get(associatedEvent.sinkNode.getNodeUUID());

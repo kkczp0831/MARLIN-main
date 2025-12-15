@@ -1,5 +1,6 @@
 package libtagpropagation.graphalignment;
 
+import kafka_messages.AlertData;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.SeedNode;
 import libtagpropagation.graphalignment.techniqueknowledgegraph.TechniqueKnowledgeGraph;
 import org.apache.flink.api.java.tuple.Tuple2;
@@ -26,12 +27,12 @@ public class GraphAlignmentMultiTag {
         this.tagMap = new HashMap<>();
     }
 
-    public GraphAlignmentMultiTag mergeMultiTag(GraphAlignmentMultiTag newMultiTag) {
+    public GraphAlignmentMultiTag mergeMultiTag(GraphAlignmentMultiTag newMultiTag, List<AlertData> alerts) {
         Map<String, GraphAlignmentTag> newMultiTagMap = newMultiTag.getTagMap();
         for (Map.Entry entry : newMultiTagMap.entrySet()){
             String key = (String) entry.getKey();
             if (this.tagMap.containsKey(key) && !this.tagMap.get(key).recurringAlert()) {
-                GraphAlignmentTag mergedTag = this.tagMap.get(key).mergeTag((GraphAlignmentTag) entry.getValue());
+                GraphAlignmentTag mergedTag = this.tagMap.get(key).mergeTag((GraphAlignmentTag) entry.getValue(), alerts);
                 if (mergedTag == null) {
                     this.tagMap.remove(key);
                     removeTagCount += 2;
@@ -46,14 +47,14 @@ public class GraphAlignmentMultiTag {
         return this;
     }
 
-    public GraphAlignmentMultiTag propagate(AssociatedEvent associatedEvent) {
+    public GraphAlignmentMultiTag propagate(AssociatedEvent associatedEvent, List<AlertData> alerts) {
         GraphAlignmentMultiTag newMultiTag = new GraphAlignmentMultiTag(this);
         Iterator<Map.Entry<String, GraphAlignmentTag>> iterator = this.tagMap.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<String, GraphAlignmentTag> entry = iterator.next();
             if (!(entry.getValue()).recurringAlert()) {
                 String techniqueName = entry.getKey();
-                GraphAlignmentTag newTag = entry.getValue().propagate(associatedEvent);
+                GraphAlignmentTag newTag = entry.getValue().propagate(associatedEvent, alerts);
                 if (newTag != null) {
                     newMultiTag.tagMap.put(techniqueName, newTag);
                 } else {
