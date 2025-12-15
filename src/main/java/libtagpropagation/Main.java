@@ -97,6 +97,7 @@ public class Main {
                 .build();
 
         outputStream.sinkTo(sink);
+        outputStream.print("Console Output: ");
 //
 //        event_stream2.keyBy(associatedEvent -> associatedEvent.hostUUID)
 //                .process(new GraphAlignmentProcessFunction()).setParallelism(6);

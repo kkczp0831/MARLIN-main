@@ -70,7 +70,7 @@ public class GraphAlignmentProcessFunction
                     .setInitTagCount(initTagCount)
                     .setPropagateTagCount(propagateTagCount)
                     .setRemoveTagCount(removeTagCount)
-                    .setTime((System.currentTimeMillis() - StartProcessTime) / 1000L)
+                    .setTime(System.nanoTime() - StartProcessTime)
                     .build();
             collector.collect(KafkaMessage.newBuilder().setNormalData(normalData).build());
         }
@@ -79,7 +79,7 @@ public class GraphAlignmentProcessFunction
         if (!this.isInitialized.value()){
             lastTimeStamp = associatedEvent.timeStamp;
             LastProcessTime = System.currentTimeMillis();
-            StartProcessTime = System.currentTimeMillis();
+            StartProcessTime = System.nanoTime();
             init(knowledgeGraphPath);
             this.isInitialized.update(true);
             System.out.println("\nOnline Alignment start ......\n");
