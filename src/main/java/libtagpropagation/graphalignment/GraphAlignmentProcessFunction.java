@@ -64,13 +64,18 @@ public class GraphAlignmentProcessFunction
         processEventCount++;
         tagCount = propagateTagCount + initTagCount;
         if (processEventCount % 100000 == 0){
+            long currentTime = System.nanoTime();
+            long elapsedTime = currentTime - StartProcessTime;
+            double throughput = (double) processEventCount / (elapsedTime / 1_000_000_000.0);
+
             NormalData normalData = NormalData.newBuilder()
                     .setProcessEventCount(processEventCount)
                     .setTagCount(tagCount)
                     .setInitTagCount(initTagCount)
                     .setPropagateTagCount(propagateTagCount)
                     .setRemoveTagCount(removeTagCount)
-                    .setTime(System.nanoTime() - StartProcessTime)
+                    .setTime(elapsedTime)
+                    .setThroughput(throughput)
                     .build();
             collector.collect(KafkaMessage.newBuilder().setNormalData(normalData).build());
         }

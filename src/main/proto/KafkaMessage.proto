@@ -17,6 +17,8 @@ message NormalData {
     int64 remove_tag_count = 5;
     // 处理时间 (纳秒)
     int64 time = 6;
+    // 吞吐量 (事件/秒)
+    double throughput = 7;
 }
 
 // 告警数据的消息定义
